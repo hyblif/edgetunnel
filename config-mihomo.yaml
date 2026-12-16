@@ -1,0 +1,55 @@
+# Mihomo 订阅转换模板 · 节点由转换后端写入 proxies
+# 分流参考 https://github.com/Loyalsoldier/clash-rules/blob/hidden/config-mihomo.yaml
+# 请勿在公开模板中填写订阅地址或节点凭据。
+mode: rule
+unified-delay: true
+tcp-concurrent: true
+find-process-mode: always
+profile:
+  store-selected: true
+
+proxy-groups:
+  # 默认使用订阅中的第一个节点，可在客户端切换。
+  - name: PROXY
+    type: select
+    include-all-proxies: true
+  # 默认跟随 PROXY，也可以单独指定一个节点。
+  - name: AI
+    type: select
+    proxies: [PROXY]
+    include-all-proxies: true
+  # 广告默认拦截，误拦时可切换到 PROXY 或 DIRECT。
+  - name: MyReject
+    type: select
+    proxies: [REJECT, PROXY, DIRECT]
+
+geodata-mode: true
+geo-auto-update: true
+geo-update-interval: 12
+geox-url:
+  geoip: https://fastly.jsdelivr.net/gh/Loyalsoldier/geoip@release/geoip.dat
+  geosite: https://fastly.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geosite.dat
+
+rule-providers:
+  applications:
+    type: http
+    behavior: classical
+    url: https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/applications.txt
+    path: ./ruleset/applications.yaml
+    interval: 21600
+
+# 从上到下匹配，命中即停止。
+rules:
+  - RULE-SET,applications,DIRECT
+  - GEOSITE,private,DIRECT
+  - GEOSITE,category-ads-all,MyReject
+  - GEOSITE,category-ai-cn,DIRECT
+  - GEOSITE,category-ai-!cn,AI
+  - GEOSITE,icloud,DIRECT
+  - GEOSITE,apple,PROXY
+  - GEOSITE,google,PROXY
+  - GEOSITE,geolocation-!cn,PROXY
+  - GEOSITE,cn,DIRECT
+  - GEOIP,private,DIRECT
+  - GEOIP,cn,DIRECT
+  - MATCH,PROXY
