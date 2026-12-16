@@ -23,6 +23,11 @@ proxy-groups:
     type: select
     proxies: [REJECT, PROXY, DIRECT]
 
+  # 用独立加速器接管 Steam 网页时选 DIRECT，平时跟随 PROXY。
+  - name: Steam-Web
+    type: select
+    proxies: [PROXY, DIRECT]
+
 geodata-mode: true
 geo-auto-update: true
 geo-update-interval: 12
@@ -40,6 +45,25 @@ rule-providers:
 
 # 从上到下匹配，命中即停止。
 rules:
+  # Windows 加速器常见进程优先直连，避免加速隧道再套代理。
+  - 'PROCESS-NAME-REGEX,(?i)^(uu|uuaccelerator|uuhelper|uubooster|uuengine|uugamebooster|leigod|leigodaccelerator|leigodspeed|heyboxaccelerator|heyboxacc|heyboxspeed|小黑盒加速器|雷神加速器)\.exe$,DIRECT'
+  - 'PROCESS-PATH-REGEX,(?i)[\\/](Netease[\\/]UU|UUAccelerator|Leigod|Leigod_Acc|HeyboxAccelerator|小黑盒加速器|雷神加速器)[\\/].*\.exe$,DIRECT'
+  # Steam 游戏目录内的程序由系统路由或独立加速器处理。
+  - 'PROCESS-PATH-REGEX,(?i)[\\/]steamapps[\\/]common[\\/].*\.exe$,DIRECT'
+  - AND,((NETWORK,UDP),(PROCESS-NAME,steam.exe)),DIRECT
+  - AND,((NETWORK,UDP),(PROCESS-NAME,steamwebhelper.exe)),DIRECT
+  - AND,((NETWORK,UDP),(GEOSITE,steam)),DIRECT
+  - DOMAIN-SUFFIX,steam-chat.com,DIRECT
+  - DOMAIN-SUFFIX,steamserver.net,DIRECT
+  - DOMAIN-SUFFIX,steamcontent.com,DIRECT
+  # 商店、社区与网页静态资源单独切换，仅处理 TCP。
+  - AND,((NETWORK,TCP),(DOMAIN,store.steampowered.com)),Steam-Web
+  - AND,((NETWORK,TCP),(DOMAIN-SUFFIX,steamcommunity.com)),Steam-Web
+  - AND,((NETWORK,TCP),(DOMAIN-SUFFIX,steamstatic.com)),Steam-Web
+  - PROCESS-NAME,steam.exe,DIRECT
+  - PROCESS-NAME,steamwebhelper.exe,DIRECT
+  - PROCESS-NAME,steamservice.exe,DIRECT
+  - GEOSITE,steam,DIRECT
   - RULE-SET,applications,DIRECT
   - GEOSITE,private,DIRECT
   - GEOSITE,category-ads-all,MyReject
